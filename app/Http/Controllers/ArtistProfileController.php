@@ -54,11 +54,10 @@ class ArtistProfileController extends Controller
     }
 
     /**
-     * Vista pública de solo lectura del calendario de disponibilidad general
-     * de un artista (sin comparación, sin edición) — para que otros artistas
-     * puedan revisar en detalle antes de darle like o proponer un swap.
-     * Incluye acciones directas de Like/Discard para no depender de volver
-     * atrás en el navegador.
+     * Public read-only view of an artist's general availability calendar —
+     * used by other artists to review before liking/proposing a swap.
+     * Includes direct Like/Discard actions, and tracks which dates are new
+     * since the last time I checked (via Like::availability_seen_at).
      */
     public function availability(Request $request, Artist $artist)
     {
@@ -88,7 +87,26 @@ class ArtistProfileController extends Controller
             ? Like::where('liker_artist_id', $myArtist->id)->where('liked_artist_id', $artist->id)->exists()
             : false;
 
-        return view('artist-profile.availability-view', compact('artist', 'availableDates', 'days', 'month', 'prevMonth', 'nextMonth', 'alreadyLiked'));
+        // Track which dates were added after I last checked this artist's calendar,
+        // then mark it as seen so the "new dates" badge in Favorites clears.
+        $newDates = [];
+        $like = $myArtist
+            ? Like::where('liker_artist_id', $myArtist->id)->where('liked_artist_id', $artist->id)->first()
+            : null;
+
+        if ($like) {
+            $lastSeen = $like->availability_seen_at;
+
+            $newDates = Availability::where('artist_id', $artist->id)
+                ->when($lastSeen, fn ($q) => $q->where('created_at', '>', $lastSeen))
+                ->pluck('date')
+                ->map(fn ($d) => $d->format('Y-m-d'))
+                ->toArray();
+
+            $like->update(['availability_seen_at' => now()]);
+        }
+
+        return view('artist-profile.availability-view', compact('artist', 'availableDates', 'days', 'month', 'prevMonth', 'nextMonth', 'alreadyLiked', 'newDates'));
     }
 
     private function offersAllMustHaves(Artist $artist): bool

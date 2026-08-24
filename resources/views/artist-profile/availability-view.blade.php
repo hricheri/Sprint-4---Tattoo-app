@@ -11,6 +11,14 @@
     </x-slot>
 
     <div class="max-w-md mx-auto py-10 px-4">
+        @if (!empty($newDates))
+            <div class="bg-lavender-100 border border-lavender-300 rounded-2xl px-5 py-3 mb-4">
+                <p class="font-sans font-semibold text-sm text-lavender-700">
+                    📅 {{ $artist->user->name }} added {{ count($newDates) }} new {{ count($newDates) === 1 ? 'date' : 'dates' }} since you last checked.
+                </p>
+            </div>
+        @endif
+
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
             <div class="flex items-center justify-between mb-6">
                 <a href="{{ route('artists.availability', $artist) }}?month={{ $prevMonth }}"
@@ -36,19 +44,30 @@
                         $dateStr = $day->format('Y-m-d');
                         $isCurrentMonth = $day->month === $month->month;
                         $isAvailable = in_array($dateStr, $availableDates);
+                        $isNew = in_array($dateStr, $newDates ?? []);
                     @endphp
 
-                    <div class="aspect-square rounded-xl font-sans text-sm font-semibold flex items-center justify-center
+                    <div class="aspect-square rounded-xl font-sans text-sm font-semibold flex items-center justify-center relative
                         {{ !$isCurrentMonth ? 'text-gray-300' : 'text-gray-700' }}
-                        {{ $isAvailable ? 'bg-lima-100' : '' }}
+                        {{ $isNew ? 'bg-lavender-300 ring-2 ring-lavender-500' : ($isAvailable ? 'bg-lima-100' : '') }}
                     ">
                         {{ $day->day }}
+                        @if ($isNew)
+                            <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-lavender-600 rounded-full"></span>
+                        @endif
                     </div>
                 @endforeach
             </div>
 
-            <div class="flex items-center gap-1.5 text-xs font-sans mt-6">
-                <span class="w-3 h-3 rounded-full bg-lima-100"></span> Marked as available
+            <div class="flex items-center gap-4 text-xs font-sans mt-6 flex-wrap">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-lima-100"></span> Marked as available
+                </div>
+                @if (!empty($newDates))
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-lavender-300 ring-2 ring-lavender-500"></span> New since last visit
+                    </div>
+                @endif
             </div>
         </div>
 

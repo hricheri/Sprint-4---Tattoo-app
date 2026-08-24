@@ -27,6 +27,7 @@
                         $extraFeatures = $artist->studio->features->whereNotIn('id', $myPreferenceIds);
 
                         $isMatched = $matchedArtistIds->contains($artist->id);
+                        $hasNewAvailability = $newAvailabilityByLikeId[$like->id] ?? false;
                         $activeSwap = $isMatched
                             ? \App\Models\Swap::where('status', '!=', 'rechazado')
                                 ->where(function ($q) use ($artist, $myArtist) {
@@ -40,11 +41,11 @@
                                 ->first()
                             : null;
                     @endphp
-                    <div class="bg-white rounded-3xl shadow-sm border {{ $isMatched ? 'border-lavender-300' : 'border-gray-100' }} overflow-hidden">
+                    <div class="bg-white rounded-3xl shadow-sm border {{ $hasNewAvailability ? 'border-lavender-400 ring-2 ring-lavender-200' : ($isMatched ? 'border-lavender-300' : 'border-gray-100') }} overflow-hidden">
 
                         <div class="relative h-36 bg-gray-100">
                             @if ($artist->studio->photo)
-                                <img src="{{ photo_url($artist->studio->photo) }}" alt="Studio" class="w-full h-full object-cover {{ !$isMatched ? '' : '' }}">
+                                <img src="{{ photo_url($artist->studio->photo) }}" alt="Studio" class="w-full h-full object-cover">
                             @endif
 
                             @if ($activeSwap && $activeSwap->status === 'aceptado')
@@ -61,20 +62,34 @@
                                 </span>
                             @else
                                 <span class="absolute top-3 right-3 font-sans font-semibold text-xs uppercase tracking-wide bg-gray-100 text-gray-500 rounded-full px-3 py-1">
-                                    🤍 Liked
+                                    💖 Liked
                                 </span>
                             @endif
                         </div>
 
                         <div class="p-5 {{ !$isMatched ? 'opacity-80' : '' }}">
-                            <div class="flex items-center gap-2">
-                                @if ($artist->profile_photo)
-                                    <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-10 h-10 rounded-full object-cover">
-                                @endif
-                                <div>
-                                    <h2 class="font-sans font-black text-lg text-gray-900 leading-tight">{{ $artist->user->name }}</h2>
-                                    <p class="font-sans text-xs text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    @if ($artist->profile_photo)
+                                        <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-10 h-10 rounded-full object-cover">
+                                    @endif
+                                    <div>
+                                        <h2 class="font-sans font-black text-lg text-gray-900 leading-tight">{{ $artist->user->name }}</h2>
+                                        <p class="font-sans text-xs text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
+                                    </div>
                                 </div>
+                                <a href="{{ route('artists.availability', $artist) }}"
+                                    title="View their availability"
+                                    class="relative p-2 rounded-full text-gray-400 hover:text-lavender-600 hover:bg-lavender-50 transition shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                    </svg>
+                                    @if ($hasNewAvailability)
+                                        <span class="absolute top-0.5 right-0.5 bg-lavender-500 text-white text-[10px] font-sans font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                                            1
+                                        </span>
+                                    @endif
+                                </a>
                             </div>
 
                             @if (empty($missingIds))

@@ -186,13 +186,18 @@ class ArtistBrowseController extends Controller
             ->with('liked.user', 'liked.studio.features', 'liked.home')
             ->get();
 
+        // Map like_id => has new availability, so the view can flag each card.
+        $newAvailabilityByLikeId = $likes->mapWithKeys(
+            fn (Like $like) => [$like->id => $like->hasNewAvailability()]
+        );
+
         $matchedArtistIds = Like::where('liker_artist_id', $myArtist->id)
             ->whereIn('liked_artist_id', Like::where('liked_artist_id', $myArtist->id)->pluck('liker_artist_id'))
             ->pluck('liked_artist_id');
 
         $myPreferenceIds = $myArtist->featurePreferences->pluck('id')->toArray();
 
-        return view('artist-browse.favorites', compact('likes', 'matchedArtistIds', 'myPreferenceIds', 'myArtist'));
+        return view('artist-browse.favorites', compact('likes', 'matchedArtistIds', 'myPreferenceIds', 'myArtist', 'newAvailabilityByLikeId'));
     }
 
     private function datesInRange(string $start, string $end): array

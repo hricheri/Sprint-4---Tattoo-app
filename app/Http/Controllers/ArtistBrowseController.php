@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Artist;
 use App\Models\Availability;
 use App\Models\Like;
+use App\Models\Studio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class ArtistBrowseController extends Controller
 {
-    public function explore()
+    public function explore(Request $request)
     {
         $myArtist = Auth::user()->artist;
 
@@ -18,21 +19,39 @@ class ArtistBrowseController extends Controller
             return redirect()->route('artist-profile.create');
         }
 
+        // Persist the chosen filter mode across requests (Like/Discard reloads).
+        if ($request->has('filter')) {
+            session(['explore_filter_mode' => $request->query('filter')]);
+        }
+
+        if ($request->has('city')) {
+            session(['explore_filter_city' => $request->query('city')]);
+        }
+
+        $filterMode = session('explore_filter_mode', 'all');
+        $filterCity = session('explore_filter_city');
+
         $likedIds = Like::where('liker_artist_id', $myArtist->id)->pluck('liked_artist_id')->toArray();
         $dismissedIds = session('dismissed_artist_ids', []);
         $excludedIds = array_merge($likedIds, $dismissedIds, [$myArtist->id]);
 
-        $candidates = Artist::with(['user', 'studio.features', 'home'])
+        $candidatesQuery = Artist::with(['user', 'studio.features', 'home'])
             ->whereNotIn('id', $excludedIds)
             ->whereHas('studio')
-            ->whereHas('home')
-            ->get();
+            ->whereHas('home');
+
+        if ($filterMode === 'city' && $filterCity) {
+            $candidatesQuery->whereHas('studio', fn ($q) => $q->where('city', $filterCity));
+        }
+
+        $candidates = $candidatesQuery->get();
 
         $artist = null;
         $matchedByCancelledDates = false;
         $suggestedOverlapRanges = [];
 
-        $searchDates = session('availability_search_dates');
+        // The "cancelled swap" date suggestion only applies to the default "See everyone" mode.
+        $searchDates = $filterMode === 'all' ? session('availability_search_dates') : null;
 
         if ($searchDates && $candidates->isNotEmpty()) {
             $wantedDates = $this->datesInRange($searchDates['start'], $searchDates['end']);
@@ -75,12 +94,20 @@ class ArtistBrowseController extends Controller
             $additionalFeatures = $artist->studio->features->whereNotIn('id', $myPreferenceIds);
         }
 
+        $availableCities = Studio::whereNotNull('city')
+            ->distinct()
+            ->orderBy('city')
+            ->pluck('city');
+
         return view('artist-browse.explore', compact(
             'artist',
             'missingFeatures',
             'additionalFeatures',
             'matchedByCancelledDates',
-            'suggestedOverlapRanges'
+            'suggestedOverlapRanges',
+            'filterMode',
+            'filterCity',
+            'availableCities'
         ));
     }
 

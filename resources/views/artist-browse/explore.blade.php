@@ -3,7 +3,7 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <h1 class="font-sans font-black text-3xl text-gray-900">Explore</h1>
-            
+
         <p class="font-sans text-gray-500 mt-1">Discover artists to swap studio and home with.</p>
     </x-slot>
 
@@ -14,6 +14,45 @@
                 {{ session('status') }}
             </div>
         @endif
+
+        {{-- === FILTER SELECTOR === --}}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
+            <div class="grid grid-cols-2 gap-2">
+                <a href="{{ route('explore', ['filter' => 'all']) }}"
+                    class="text-center font-sans font-bold text-xs rounded-xl px-3 py-2.5 transition
+                        {{ $filterMode === 'all' ? 'bg-lima-300 text-gray-900' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">
+                    See everyone
+                </a>
+                <a href="{{ route('explore', ['filter' => 'availability']) }}"
+                    class="text-center font-sans font-bold text-xs rounded-xl px-3 py-2.5 transition
+                        {{ $filterMode === 'availability' ? 'bg-lima-300 text-gray-900' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">
+                    My availability
+                </a>
+                <a href="{{ route('explore', ['filter' => 'likes']) }}"
+                    class="text-center font-sans font-bold text-xs rounded-xl px-3 py-2.5 transition
+                        {{ $filterMode === 'likes' ? 'bg-lima-300 text-gray-900' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">
+                    Liked me
+                </a>
+                <div x-data="{ open: false }" class="relative">
+                    <button type="button" @click="open = !open"
+                        class="w-full text-center font-sans font-bold text-xs rounded-xl px-3 py-2.5 transition
+                            {{ $filterMode === 'city' ? 'bg-lima-300 text-gray-900' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">
+                        {{ $filterMode === 'city' && $filterCity ? $filterCity : 'By city' }}
+                    </button>
+                    <div x-show="open" @click.outside="open = false" x-cloak
+                        class="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-lg border border-gray-100 z-20 max-h-56 overflow-y-auto">
+                        @forelse ($availableCities as $city)
+                            <a href="{{ route('explore', ['filter' => 'city', 'city' => $city]) }}"
+                                class="block font-sans text-sm text-gray-700 hover:bg-gray-50 px-4 py-2 first:rounded-t-xl last:rounded-b-xl">
+                                {{ $city }}
+                            </a>
+                        @empty
+                            <p class="font-sans text-sm text-gray-400 px-4 py-2">No cities yet</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
 
         @if (!$artist)
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center">

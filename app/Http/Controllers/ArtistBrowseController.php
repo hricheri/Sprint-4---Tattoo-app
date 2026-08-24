@@ -46,6 +46,30 @@ class ArtistBrowseController extends Controller
 
         $candidates = $candidatesQuery->get();
 
+        $myAvailableDates = [];
+        $availabilityFilterEmpty = false;
+
+        if ($filterMode === 'availability') {
+            $myAvailableDates = Availability::where('artist_id', $myArtist->id)
+                ->pluck('date')
+                ->map(fn ($d) => $d->format('Y-m-d'))
+                ->toArray();
+
+            if (empty($myAvailableDates)) {
+                $availabilityFilterEmpty = true;
+                $candidates = $candidates->take(0);
+            } else {
+                $candidates = $candidates->filter(function (Artist $candidate) use ($myAvailableDates) {
+                    $theirDates = Availability::where('artist_id', $candidate->id)
+                        ->pluck('date')
+                        ->map(fn ($d) => $d->format('Y-m-d'))
+                        ->toArray();
+
+                    return count(array_intersect($myAvailableDates, $theirDates)) >= 2;
+                })->values();
+            }
+        }
+
         $artist = null;
         $matchedByCancelledDates = false;
         $suggestedOverlapRanges = [];
@@ -107,7 +131,8 @@ class ArtistBrowseController extends Controller
             'suggestedOverlapRanges',
             'filterMode',
             'filterCity',
-            'availableCities'
+            'availableCities',
+            'availabilityFilterEmpty'
         ));
     }
 

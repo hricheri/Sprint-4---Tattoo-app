@@ -56,8 +56,16 @@
 
         @if (!$artist)
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center">
-                <p class="font-sans font-semibold text-gray-500">No more artists to explore right now.</p>
-                <p class="font-sans text-sm text-gray-400 mt-1">Check back later, or take a look at your favorites.</p>
+                @if ($availabilityFilterEmpty ?? false)
+                    <p class="font-sans font-semibold text-gray-500">You haven't marked any available dates yet.</p>
+                    <p class="font-sans text-sm text-gray-400 mt-1">
+                        <a href="{{ route('availability') }}" class="text-lavender-600 hover:underline">Set your availability</a>
+                        to see artists that match your dates.
+                    </p>
+                @else
+                    <p class="font-sans font-semibold text-gray-500">No more artists to explore right now.</p>
+                    <p class="font-sans text-sm text-gray-400 mt-1">Check back later, or take a look at your favorites.</p>
+                @endif
             </div>
         @else
             @if ($matchedByCancelledDates ?? false)
@@ -98,14 +106,23 @@
                 </div>
 
                 <div class="p-6">
-                    <div class="flex items-center gap-3">
-                        @if ($artist->profile_photo)
-                            <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-12 h-12 rounded-full object-cover">
-                        @endif
-                        <div>
-                            <h2 class="font-sans font-black text-xl text-gray-900 leading-tight">{{ $artist->user->name }}</h2>
-                            <p class="font-sans text-sm text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            @if ($artist->profile_photo)
+                                <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-12 h-12 rounded-full object-cover">
+                            @endif
+                            <div>
+                                <h2 class="font-sans font-black text-xl text-gray-900 leading-tight">{{ $artist->user->name }}</h2>
+                                <p class="font-sans text-sm text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
+                            </div>
                         </div>
+                        <a href="{{ route('artists.availability', $artist) }}"
+                            title="View their availability"
+                            class="p-2 rounded-full text-gray-400 hover:text-lavender-600 hover:bg-lavender-50 transition shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                            </svg>
+                        </a>
                     </div>
 
                     @if ($artist->bio)

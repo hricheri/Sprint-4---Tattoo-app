@@ -44,6 +44,13 @@ class ArtistBrowseController extends Controller
             $candidatesQuery->whereHas('studio', fn ($q) => $q->where('city', $filterCity));
         }
 
+        if ($filterMode === 'likes') {
+            // Artists who liked me, but I haven't liked back yet (excludedIds already
+            // removes anyone I already liked, so any mutual match is naturally excluded here).
+            $likedMeIds = Like::where('liked_artist_id', $myArtist->id)->pluck('liker_artist_id');
+            $candidatesQuery->whereIn('id', $likedMeIds);
+        }
+
         $candidates = $candidatesQuery->get();
 
         $myAvailableDates = [];

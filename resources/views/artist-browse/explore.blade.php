@@ -62,6 +62,12 @@
                         <a href="{{ route('availability') }}" class="text-lavender-600 hover:underline">Set your availability</a>
                         to see artists that match your dates.
                     </p>
+                @elseif ($filterMode === 'likes')
+                    <p class="font-sans font-semibold text-gray-500">No one has liked you yet.</p>
+                    <p class="font-sans text-sm text-gray-400 mt-1">Check back later, or explore other artists to swap with.</p>
+                @elseif ($filterMode === 'city')
+                    <p class="font-sans font-semibold text-gray-500">No artists in {{ $filterCity }} right now.</p>
+                    <p class="font-sans text-sm text-gray-400 mt-1">Try a different city or check back later.</p>
                 @else
                     <p class="font-sans font-semibold text-gray-500">No more artists to explore right now.</p>
                     <p class="font-sans text-sm text-gray-400 mt-1">Check back later, or take a look at your favorites.</p>
@@ -83,6 +89,14 @@
                         </p>
                     @endif
                 </a>
+            @endif
+
+            @if ($filterMode === 'likes')
+                <div class="bg-lima-100 border border-lima-300 rounded-2xl px-5 py-3 mb-4">
+                    <p class="font-sans font-semibold text-sm text-lima-800">
+                        💖 {{ $artist->user->name }} liked you! Like them back to match.
+                    </p>
+                </div>
             @endif
 
             <div class="bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-100">

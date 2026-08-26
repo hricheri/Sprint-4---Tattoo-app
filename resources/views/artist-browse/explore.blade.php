@@ -99,75 +99,141 @@
                 </div>
             @endif
 
-            <div class="bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-100">
+            <style>
+                @keyframes cardBuzz {
+                    0%, 100% { transform: scale(1) translateY(0); }
+                    20% { transform: scale(1.025) translateY(-2px); }
+                    40% { transform: scale(0.99) translateY(1px); }
+                    60% { transform: scale(1.01) translateY(-1px); }
+                    80% { transform: scale(1) translateY(0.5px); }
+                }
+                .flip-shell { perspective: 1200px; }
+                .flip-inner {
+                    position: relative;
+                    width: 100%;
+                    transform-style: preserve-3d;
+                    transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+                }
+                .flip-inner.is-flipped { transform: rotateY(180deg); }
+                .flip-face {
+                    backface-visibility: hidden;
+                    -webkit-backface-visibility: hidden;
+                }
+                .flip-back {
+                    position: absolute;
+                    inset: 0;
+                    transform: rotateY(180deg);
+                }
+                .has-message-attention:not(.is-flipped) {
+                    animation: cardBuzz 0.6s ease-in-out 1;
+                }
+            </style>
 
-                <div class="relative h-44 bg-gray-100">
-                    @if ($artist->studio->photo)
-                        <img src="{{ photo_url($artist->studio->photo) }}" alt="Studio" class="w-full h-full object-cover">
-                    @endif
-                    <span class="absolute top-3 left-3 font-sans font-extrabold text-xs uppercase tracking-wide bg-lima-300 text-gray-900 rounded-full px-3 py-1">
-                        Studio
-                    </span>
-                </div>
+            <div x-data="{ flipped: false }" class="flip-shell">
+                <div class="flip-inner" :class="{ 'is-flipped': flipped }">
 
-                <div class="relative h-44 bg-gray-100">
-                    @if ($artist->home->photo)
-                        <img src="{{ photo_url($artist->home->photo) }}" alt="Home" class="w-full h-full object-cover">
-                    @endif
-                    <span class="absolute top-3 left-3 font-sans font-extrabold text-xs uppercase tracking-wide bg-lavender-300 text-gray-900 rounded-full px-3 py-1">
-                        Home
-                    </span>
-                </div>
+                    {{-- FRONT: normal profile card --}}
+                    <div class="flip-face bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-100 {{ $theirIntroMessage ? 'has-message-attention' : '' }}"
+                        @if ($theirIntroMessage) @click="flipped = true" style="cursor: pointer;" @endif>
 
-                <div class="p-6">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            @if ($artist->profile_photo)
-                                <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-12 h-12 rounded-full object-cover">
+                        <div class="relative h-44 bg-gray-100">
+                            @if ($artist->studio->photo)
+                                <img src="{{ photo_url($artist->studio->photo) }}" alt="Studio" class="w-full h-full object-cover">
                             @endif
-                            <div>
-                                <h2 class="font-sans font-black text-xl text-gray-900 leading-tight">{{ $artist->user->name }}</h2>
-                                <p class="font-sans text-sm text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
-                            </div>
+                            <span class="absolute top-3 left-3 font-sans font-extrabold text-xs uppercase tracking-wide bg-lima-300 text-gray-900 rounded-full px-3 py-1">
+                                Studio
+                            </span>
+                            @if ($theirIntroMessage)
+                                <span class="absolute top-3 right-3 font-sans font-bold text-xs bg-lavender-500 text-white rounded-full px-3 py-1 flex items-center gap-1">
+                                    💬 Tap to read
+                                </span>
+                            @endif
                         </div>
-                        <a href="{{ route('artists.availability', $artist) }}"
-                            title="View their availability"
-                            class="p-2 rounded-full text-gray-400 hover:text-lavender-600 hover:bg-lavender-50 transition shrink-0">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-                            </svg>
-                        </a>
-                    </div>
 
-                    @if ($artist->bio)
-                        <p class="font-sans text-sm text-gray-600 mt-3">{{ $artist->bio }}</p>
-                    @endif
-
-                    @if ($missingFeatures->isEmpty())
-                        <div class="mt-4">
-                            <span class="font-sans font-bold text-sm bg-lima-300 text-gray-900 rounded-full px-4 py-1.5">
-                                ✓ 100% match on your must-haves
+                        <div class="relative h-44 bg-gray-100">
+                            @if ($artist->home->photo)
+                                <img src="{{ photo_url($artist->home->photo) }}" alt="Home" class="w-full h-full object-cover">
+                            @endif
+                            <span class="absolute top-3 left-3 font-sans font-extrabold text-xs uppercase tracking-wide bg-lavender-300 text-gray-900 rounded-full px-3 py-1">
+                                Home
                             </span>
                         </div>
-                    @else
-                        <div class="mt-4">
-                            <p class="font-sans font-bold text-xs uppercase tracking-wide text-red-500 mb-1.5">Missing</p>
-                            <div class="flex flex-wrap gap-1.5">
-                                @foreach ($missingFeatures as $feature)
-                                    <span class="font-sans text-xs bg-red-50 text-red-600 rounded-full px-3 py-1">{{ $feature->name }}</span>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
 
-                    @if ($additionalFeatures->isNotEmpty())
-                        <div class="mt-3">
-                            <p class="font-sans font-bold text-xs uppercase tracking-wide text-lima-600 mb-1.5">Extras</p>
-                            <div class="flex flex-wrap gap-1.5">
-                                @foreach ($additionalFeatures as $feature)
-                                    <span class="font-sans text-xs bg-lima-100 text-lima-700 rounded-full px-3 py-1">{{ $feature->name }}</span>
-                                @endforeach
+                        <div class="p-6" @if ($theirIntroMessage) @click.stop @endif>
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    @if ($artist->profile_photo)
+                                        <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-12 h-12 rounded-full object-cover">
+                                    @endif
+                                    <div>
+                                        <h2 class="font-sans font-black text-xl text-gray-900 leading-tight">{{ $artist->user->name }}</h2>
+                                        <p class="font-sans text-sm text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
+                                    </div>
+                                </div>
+                                <a href="{{ route('artists.availability', $artist) }}"
+                                    title="View their availability"
+                                    class="p-2 rounded-full text-gray-400 hover:text-lavender-600 hover:bg-lavender-50 transition shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                    </svg>
+                                </a>
                             </div>
+
+                            @if ($artist->bio)
+                                <p class="font-sans text-sm text-gray-600 mt-3">{{ $artist->bio }}</p>
+                            @endif
+
+                            @if ($missingFeatures->isEmpty())
+                                <div class="mt-4">
+                                    <span class="font-sans font-bold text-sm bg-lima-300 text-gray-900 rounded-full px-4 py-1.5">
+                                        ✓ 100% match on your must-haves
+                                    </span>
+                                </div>
+                            @else
+                                <div class="mt-4">
+                                    <p class="font-sans font-bold text-xs uppercase tracking-wide text-red-500 mb-1.5">Missing</p>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach ($missingFeatures as $feature)
+                                            <span class="font-sans text-xs bg-red-50 text-red-600 rounded-full px-3 py-1">{{ $feature->name }}</span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($additionalFeatures->isNotEmpty())
+                                <div class="mt-3">
+                                    <p class="font-sans font-bold text-xs uppercase tracking-wide text-lima-600 mb-1.5">Extras</p>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach ($additionalFeatures as $feature)
+                                            <span class="font-sans text-xs bg-lima-100 text-lima-700 rounded-full px-3 py-1">{{ $feature->name }}</span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    {{-- BACK: WhatsApp-style message bubble, neutral background --}}
+                    @if ($theirIntroMessage)
+                        <div class="flip-face flip-back rounded-3xl shadow-lg overflow-hidden flex flex-col bg-gray-50 border border-gray-100 cursor-pointer"
+                            @click="flipped = false">
+
+                            <div class="flex flex-col items-center pt-8 pb-4 shrink-0 border-b border-gray-100">
+                                @if ($artist->profile_photo)
+                                    <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm mb-2">
+                                @endif
+                                <p class="font-sans font-bold text-gray-500 text-xs">{{ $artist->user->name }} sent you a message</p>
+                            </div>
+
+                            <div class="flex-1 px-6 pt-6 overflow-y-auto">
+                                <div class="inline-block max-w-[80%] bg-lavender-100 rounded-2xl rounded-tl-sm px-4 py-3 box-border">
+                                    <p class="font-sans text-sm text-lavender-900 leading-relaxed" style="word-break: break-word; overflow-wrap: anywhere;">{{ $theirIntroMessage }}</p>
+                                </div>
+                            </div>
+
+                            <p class="shrink-0 font-sans font-semibold text-xs text-gray-400 text-center py-5">
+                                Tap to flip back
+                            </p>
                         </div>
                     @endif
                 </div>

@@ -117,6 +117,7 @@ class ArtistBrowseController extends Controller
 
         $missingFeatures = collect();
         $additionalFeatures = collect();
+        $theirIntroMessage = null;
 
         if ($artist) {
             $theirFeatureIds = $artist->studio->features->pluck('id')->toArray();
@@ -124,6 +125,11 @@ class ArtistBrowseController extends Controller
 
             $missingFeatures = $myArtist->featurePreferences->whereNotIn('id', $theirFeatureIds);
             $additionalFeatures = $artist->studio->features->whereNotIn('id', $myPreferenceIds);
+
+            // Did this artist send me a message when they liked me?
+            $theirIntroMessage = Like::where('liker_artist_id', $artist->id)
+                ->where('liked_artist_id', $myArtist->id)
+                ->value('intro_message');
         }
 
         $availableCities = Studio::whereNotNull('city')
@@ -140,7 +146,8 @@ class ArtistBrowseController extends Controller
             'filterMode',
             'filterCity',
             'availableCities',
-            'availabilityFilterEmpty'
+            'availabilityFilterEmpty',
+            'theirIntroMessage'
         ));
     }
 

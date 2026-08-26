@@ -173,7 +173,18 @@
                 </div>
             </div>
 
-            <div class="flex gap-4 mt-6">
+            <div x-data="{ message: '' }" class="mt-4">
+                <label for="intro_message" class="block font-sans font-semibold text-xs text-gray-500 mb-1.5">
+                    Add a message with your like <span class="text-gray-400 font-normal">(optional)</span>
+                </label>
+                <input type="text" id="intro_message" x-model="message" maxlength="140"
+                    form="like-form-{{ $artist->id }}" name="intro_message"
+                    placeholder="Say hi, ask about their dates, anything!"
+                    class="w-full rounded-2xl border-gray-200 font-sans text-sm focus:border-lavender-400 focus:ring-lavender-400">
+                <p class="font-sans text-xs text-gray-400 mt-1 text-right" x-text="`${message.length}/140`"></p>
+            </div>
+
+            <div class="flex gap-4 mt-2">
                 <form method="POST" action="{{ route('explore.dismiss') }}" class="flex-1">
                     @csrf
                     <input type="hidden" name="artist_id" value="{{ $artist->id }}">
@@ -182,7 +193,7 @@
                         ✕ Discard
                     </button>
                 </form>
-                <form method="POST" action="{{ route('likes.store') }}" class="flex-1">
+                <form id="like-form-{{ $artist->id }}" method="POST" action="{{ route('likes.store') }}" class="flex-1">
                     @csrf
                     <input type="hidden" name="liked_artist_id" value="{{ $artist->id }}">
                     <button type="submit"

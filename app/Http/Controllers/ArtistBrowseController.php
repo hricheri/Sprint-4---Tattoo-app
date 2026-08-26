@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Artist;
 use App\Models\Availability;
+use App\Models\Conversation;
 use App\Models\Like;
 use App\Models\Studio;
 use Illuminate\Http\Request;
@@ -160,14 +161,38 @@ class ArtistBrowseController extends Controller
     {
         $validated = $request->validate([
             'liked_artist_id' => 'required|exists:artists,id',
+            'intro_message' => 'nullable|string|max:140',
         ]);
 
         $myArtist = Auth::user()->artist;
 
-        Like::firstOrCreate([
-            'liker_artist_id' => $myArtist->id,
-            'liked_artist_id' => $validated['liked_artist_id'],
-        ]);
+        $like = Like::firstOrCreate(
+            [
+                'liker_artist_id' => $myArtist->id,
+                'liked_artist_id' => $validated['liked_artist_id'],
+            ],
+            [
+                'intro_message' => $validated['intro_message'] ?? null,
+            ]
+        );
+
+        // If a message was written, make sure the (pending) conversation exists
+        // and store this as its first message, so the chat is ready once matched.
+        if (!empty($validated['intro_message'])) {
+            $conversation = Conversation::betweenArtists($myArtist->id, $validated['liked_artist_id'])
+                ?? Conversation::create([
+                    'artist_a_id' => $myArtist->id,
+                    'artist_b_id' => $validated['liked_artist_id'],
+                    'status' => 'pending',
+                ]);
+
+            if ($conversation->messages()->doesntExist()) {
+                $conversation->messages()->create([
+                    'sender_artist_id' => $myArtist->id,
+                    'body' => $validated['intro_message'],
+                ]);
+            }
+        }
 
         session()->forget('availability_search_dates');
 

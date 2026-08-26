@@ -42,4 +42,14 @@ class Artist extends Model
     {
         return $this->hasMany(Availability::class);
     }
+
+    public function conversationsAsA(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'artist_a_id');
+    }
+
+    public function conversationsAsB(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'artist_b_id');
+    }
 }

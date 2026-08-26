@@ -11,6 +11,7 @@ class Like extends Model
     protected $fillable = [
         'liker_artist_id',
         'liked_artist_id',
+        'intro_message',
         'match_seen_at',
         'availability_seen_at',
     ];

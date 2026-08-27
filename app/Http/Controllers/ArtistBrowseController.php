@@ -20,7 +20,6 @@ class ArtistBrowseController extends Controller
             return redirect()->route('artist-profile.create');
         }
 
-        // Persist the chosen filter mode across requests (Like/Discard reloads).
         if ($request->has('filter')) {
             session(['explore_filter_mode' => $request->query('filter')]);
         }
@@ -46,8 +45,6 @@ class ArtistBrowseController extends Controller
         }
 
         if ($filterMode === 'likes') {
-            // Artists who liked me, but I haven't liked back yet (excludedIds already
-            // removes anyone I already liked, so any mutual match is naturally excluded here).
             $likedMeIds = Like::where('liked_artist_id', $myArtist->id)->pluck('liker_artist_id');
             $candidatesQuery->whereIn('id', $likedMeIds);
         }
@@ -82,7 +79,6 @@ class ArtistBrowseController extends Controller
         $matchedByCancelledDates = false;
         $suggestedOverlapRanges = [];
 
-        // The "cancelled swap" date suggestion only applies to the default "See everyone" mode.
         $searchDates = $filterMode === 'all' ? session('availability_search_dates') : null;
 
         if ($searchDates && $candidates->isNotEmpty()) {
@@ -118,6 +114,7 @@ class ArtistBrowseController extends Controller
         $missingFeatures = collect();
         $additionalFeatures = collect();
         $theirIntroMessage = null;
+        $myIntroMessage = null;
 
         if ($artist) {
             $theirFeatureIds = $artist->studio->features->pluck('id')->toArray();
@@ -126,9 +123,12 @@ class ArtistBrowseController extends Controller
             $missingFeatures = $myArtist->featurePreferences->whereNotIn('id', $theirFeatureIds);
             $additionalFeatures = $artist->studio->features->whereNotIn('id', $myPreferenceIds);
 
-            // Did this artist send me a message when they liked me?
             $theirIntroMessage = Like::where('liker_artist_id', $artist->id)
                 ->where('liked_artist_id', $myArtist->id)
+                ->value('intro_message');
+
+            $myIntroMessage = Like::where('liker_artist_id', $myArtist->id)
+                ->where('liked_artist_id', $artist->id)
                 ->value('intro_message');
         }
 
@@ -147,7 +147,8 @@ class ArtistBrowseController extends Controller
             'filterCity',
             'availableCities',
             'availabilityFilterEmpty',
-            'theirIntroMessage'
+            'theirIntroMessage',
+            'myIntroMessage'
         ));
     }
 
@@ -183,27 +184,114 @@ class ArtistBrowseController extends Controller
             ]
         );
 
-        // If a message was written, make sure the (pending) conversation exists
-        // and store this as its first message, so the chat is ready once matched.
         if (!empty($validated['intro_message'])) {
-            $conversation = Conversation::betweenArtists($myArtist->id, $validated['liked_artist_id'])
-                ?? Conversation::create([
-                    'artist_a_id' => $myArtist->id,
-                    'artist_b_id' => $validated['liked_artist_id'],
-                    'status' => 'pending',
-                ]);
-
-            if ($conversation->messages()->doesntExist()) {
-                $conversation->messages()->create([
-                    'sender_artist_id' => $myArtist->id,
-                    'body' => $validated['intro_message'],
-                ]);
-            }
+            $conversation = $this->recordIntroMessage($myArtist->id, $validated['liked_artist_id'], $validated['intro_message']);
+            $this->openConversationIfMatched($conversation, $myArtist->id, $validated['liked_artist_id']);
         }
 
         session()->forget('availability_search_dates');
 
         return redirect()->route('explore')->with('status', 'Added to your favorites!');
+    }
+
+    public function sendIntroMessage(Request $request, Like $like)
+    {
+        $myArtist = Auth::user()->artist;
+
+        abort_unless($like->liker_artist_id === $myArtist->id, 403);
+        abort_if($like->intro_message !== null, 403, 'You already sent a message.');
+
+        $validated = $request->validate([
+            'intro_message' => 'required|string|max:140',
+        ]);
+
+        $like->update(['intro_message' => $validated['intro_message']]);
+
+        $conversation = $this->recordIntroMessage($myArtist->id, $like->liked_artist_id, $validated['intro_message']);
+        $this->openConversationIfMatched($conversation, $myArtist->id, $like->liked_artist_id);
+
+        return redirect()->route('favorites', ['open_chat' => $like->liked_artist_id]);
+    }
+
+    /**
+     * Send a free-form chat message via AJAX. Only allowed once the
+     * conversation is "open" (both artists liked each other). Returns JSON
+     * so the frontend can append it without reloading the page.
+     */
+    public function sendMessage(Request $request, Conversation $conversation)
+    {
+        $myArtist = Auth::user()->artist;
+
+        abort_unless(
+            $conversation->artist_a_id === $myArtist->id || $conversation->artist_b_id === $myArtist->id,
+            403
+        );
+        abort_unless($conversation->canSend($myArtist->id), 403, 'You can chat freely once you match.');
+
+        $validated = $request->validate([
+            'body' => 'required|string|max:1000',
+        ]);
+
+        $message = $conversation->messages()->create([
+            'sender_artist_id' => $myArtist->id,
+            'body' => $validated['body'],
+        ]);
+
+        return response()->json([
+            'id' => $message->id,
+            'body' => $message->body,
+            'sender_artist_id' => $message->sender_artist_id,
+        ]);
+    }
+
+    /**
+     * Mark all messages from the other artist as read, called when the chat
+     * is opened (flipped) in Favorites.
+     */
+    public function markConversationRead(Conversation $conversation)
+    {
+        $myArtist = Auth::user()->artist;
+
+        abort_unless(
+            $conversation->artist_a_id === $myArtist->id || $conversation->artist_b_id === $myArtist->id,
+            403
+        );
+
+        $conversation->messages()
+            ->where('sender_artist_id', '!=', $myArtist->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->noContent();
+    }
+
+    private function recordIntroMessage(int $myArtistId, int $otherArtistId, string $message): Conversation
+    {
+        $conversation = Conversation::betweenArtists($myArtistId, $otherArtistId)
+            ?? Conversation::create([
+                'artist_a_id' => $myArtistId,
+                'artist_b_id' => $otherArtistId,
+                'status' => 'pending',
+            ]);
+
+        if ($conversation->messages()->doesntExist()) {
+            $conversation->messages()->create([
+                'sender_artist_id' => $myArtistId,
+                'body' => $message,
+            ]);
+        }
+
+        return $conversation;
+    }
+
+    private function openConversationIfMatched(Conversation $conversation, int $artistIdA, int $artistIdB): void
+    {
+        $isMutual = Like::where('liker_artist_id', $artistIdA)->where('liked_artist_id', $artistIdB)->exists()
+            && Like::where('liker_artist_id', $artistIdB)->where('liked_artist_id', $artistIdA)->exists();
+
+        if ($isMutual && $conversation->status !== 'open') {
+            $conversation->update(['status' => 'open']);
+        }
     }
 
     public function favorites()
@@ -218,7 +306,6 @@ class ArtistBrowseController extends Controller
             ->with('liked.user', 'liked.studio.features', 'liked.home')
             ->get();
 
-        // Map like_id => has new availability, so the view can flag each card.
         $newAvailabilityByLikeId = $likes->mapWithKeys(
             fn (Like $like) => [$like->id => $like->hasNewAvailability()]
         );
@@ -227,9 +314,54 @@ class ArtistBrowseController extends Controller
             ->whereIn('liked_artist_id', Like::where('liked_artist_id', $myArtist->id)->pluck('liker_artist_id'))
             ->pluck('liked_artist_id');
 
+        $conversationsByArtistId = [];
+        $unreadByArtistId = [];
+
+        foreach ($matchedArtistIds as $otherArtistId) {
+            $conversation = Conversation::betweenArtists($myArtist->id, $otherArtistId);
+
+            if (! $conversation) {
+                $conversation = Conversation::create([
+                    'artist_a_id' => $myArtist->id,
+                    'artist_b_id' => $otherArtistId,
+                    'status' => 'open',
+                ]);
+            } elseif ($conversation->status !== 'open') {
+                $conversation->update(['status' => 'open']);
+            }
+
+            $conversation->load('messages.sender');
+            $conversationsByArtistId[$otherArtistId] = $conversation;
+            $unreadByArtistId[$otherArtistId] = $conversation->unreadCountFor($myArtist->id);
+        }
+
+        // For non-matched likes, "unread" simply means: they sent me an intro message.
+        foreach ($likes as $like) {
+            if (! $matchedArtistIds->contains($like->liked_artist_id)) {
+                $theirsFav = Like::where('liker_artist_id', $like->liked_artist_id)
+                    ->where('liked_artist_id', $myArtist->id)
+                    ->value('intro_message');
+
+                if ($theirsFav) {
+                    $unreadByArtistId[$like->liked_artist_id] = 1;
+                }
+            }
+        }
+
         $myPreferenceIds = $myArtist->featurePreferences->pluck('id')->toArray();
 
-        return view('artist-browse.favorites', compact('likes', 'matchedArtistIds', 'myPreferenceIds', 'myArtist', 'newAvailabilityByLikeId'));
+        $hasAnyUnread = collect($unreadByArtistId)->sum() > 0;
+
+        return view('artist-browse.favorites', compact(
+            'likes',
+            'matchedArtistIds',
+            'myPreferenceIds',
+            'myArtist',
+            'newAvailabilityByLikeId',
+            'conversationsByArtistId',
+            'unreadByArtistId',
+            'hasAnyUnread'
+        ));
     }
 
     private function datesInRange(string $start, string $end): array

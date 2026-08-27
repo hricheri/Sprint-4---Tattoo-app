@@ -31,6 +31,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/likes', [ArtistBrowseController::class, 'like'])->name('likes.store');
     Route::get('/favorites', [ArtistBrowseController::class, 'favorites'])->name('favorites');
     Route::post('/explore/dismiss', [ArtistBrowseController::class, 'dismiss'])->name('explore.dismiss');
+    Route::post('/favorites/{like}/message', [ArtistBrowseController::class, 'sendIntroMessage'])->name('favorites.send-message');
+    Route::post('/conversations/{conversation}/messages', [ArtistBrowseController::class, 'sendMessage'])->name('conversations.send-message');
+    Route::post('/conversations/{conversation}/read', [ArtistBrowseController::class, 'markConversationRead'])->name('conversations.mark-read');
 
     Route::get('/swaps', [SwapController::class, 'index'])->name('swaps.index');
     Route::post('/swaps/start/{artist}', [SwapController::class, 'start'])->name('swaps.start');

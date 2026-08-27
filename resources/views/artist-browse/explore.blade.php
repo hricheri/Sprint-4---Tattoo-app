@@ -123,18 +123,19 @@
                     position: absolute;
                     inset: 0;
                     transform: rotateY(180deg);
+                    display: flex;
+                    flex-direction: column;
                 }
                 .has-message-attention:not(.is-flipped) {
                     animation: cardBuzz 0.6s ease-in-out 1;
                 }
             </style>
 
-            <div x-data="{ flipped: false }" class="flip-shell">
-                <div class="flip-inner" :class="{ 'is-flipped': flipped }">
+            <div x-data="{ flipped: false, message: '' }" class="flip-shell">
+                <div class="flip-inner" :class="{ 'is-flipped': flipped }" style="min-height: 560px;">
 
                     {{-- FRONT: normal profile card --}}
-                    <div class="flip-face bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-100 {{ $theirIntroMessage ? 'has-message-attention' : '' }}"
-                        @if ($theirIntroMessage) @click="flipped = true" style="cursor: pointer;" @endif>
+                    <div class="flip-face bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-100 {{ $theirIntroMessage ? 'has-message-attention' : '' }}">
 
                         <div class="relative h-44 bg-gray-100">
                             @if ($artist->studio->photo)
@@ -143,11 +144,6 @@
                             <span class="absolute top-3 left-3 font-sans font-extrabold text-xs uppercase tracking-wide bg-lima-300 text-gray-900 rounded-full px-3 py-1">
                                 Studio
                             </span>
-                            @if ($theirIntroMessage)
-                                <span class="absolute top-3 right-3 font-sans font-bold text-xs bg-lavender-500 text-white rounded-full px-3 py-1 flex items-center gap-1">
-                                    💬 Tap to read
-                                </span>
-                            @endif
                         </div>
 
                         <div class="relative h-44 bg-gray-100">
@@ -159,7 +155,7 @@
                             </span>
                         </div>
 
-                        <div class="p-6" @if ($theirIntroMessage) @click.stop @endif>
+                        <div class="p-6">
                             <div class="flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-3">
                                     @if ($artist->profile_photo)
@@ -170,13 +166,20 @@
                                         <p class="font-sans text-sm text-lavender-600 font-semibold">{{ $artist->studio->city }}</p>
                                     </div>
                                 </div>
-                                <a href="{{ route('artists.availability', $artist) }}"
-                                    title="View their availability"
-                                    class="p-2 rounded-full text-gray-400 hover:text-lavender-600 hover:bg-lavender-50 transition shrink-0">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-                                    </svg>
-                                </a>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" @click="flipped = true"
+                                        class="font-sans font-bold text-xs rounded-full px-3 py-2 flex items-center gap-1 transition
+                                            {{ $theirIntroMessage ? 'bg-lavender-500 text-white hover:bg-lavender-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200' }}">
+                                        💬 {{ $theirIntroMessage ? 'Tap to read' : 'Tap to text' }}
+                                    </button>
+                                    <a href="{{ route('artists.availability', $artist) }}"
+                                        title="View their availability"
+                                        class="p-2 rounded-full text-gray-400 hover:text-lavender-600 hover:bg-lavender-50 transition">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                        </svg>
+                                    </a>
+                                </div>
                             </div>
 
                             @if ($artist->bio)
@@ -213,44 +216,68 @@
                         </div>
                     </div>
 
-                    {{-- BACK: WhatsApp-style message bubble, neutral background --}}
-                    @if ($theirIntroMessage)
-                        <div class="flip-face flip-back rounded-3xl shadow-lg overflow-hidden flex flex-col bg-gray-50 border border-gray-100 cursor-pointer"
-                            @click="flipped = false">
+                    {{-- BACK: framed chat --}}
+                    <div class="flip-face flip-back rounded-3xl shadow-lg overflow-hidden bg-gray-50 border border-gray-100">
 
-                            <div class="flex flex-col items-center pt-8 pb-4 shrink-0 border-b border-gray-100">
-                                @if ($artist->profile_photo)
-                                    <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm mb-2">
-                                @endif
-                                <p class="font-sans font-bold text-gray-500 text-xs">{{ $artist->user->name }} sent you a message</p>
+                        <div class="flex items-center gap-3 px-5 py-4 bg-white border-b border-gray-100 shrink-0">
+                            <button type="button" @click="flipped = false" class="text-gray-400 hover:text-gray-600 font-sans font-bold text-lg leading-none">
+                                ←
+                            </button>
+                            @if ($artist->profile_photo)
+                                <img src="{{ photo_url($artist->profile_photo) }}" alt="{{ $artist->user->name }}" class="w-9 h-9 rounded-full object-cover">
+                            @endif
+                            <div>
+                                <p class="font-sans font-bold text-sm text-gray-900 leading-tight">{{ $artist->user->name }}</p>
+                                <p class="font-sans text-xs text-gray-400">{{ $artist->studio->city }}</p>
                             </div>
-
-                            <div class="flex-1 px-6 pt-6 overflow-y-auto">
-                                <div class="inline-block max-w-[80%] bg-lavender-100 rounded-2xl rounded-tl-sm px-4 py-3 box-border">
-                                    <p class="font-sans text-sm text-lavender-900 leading-relaxed" style="word-break: break-word; overflow-wrap: anywhere;">{{ $theirIntroMessage }}</p>
-                                </div>
-                            </div>
-
-                            <p class="shrink-0 font-sans font-semibold text-xs text-gray-400 text-center py-5">
-                                Tap to flip back
-                            </p>
                         </div>
-                    @endif
+
+                        <div class="flex-1 px-5 py-5 space-y-3 overflow-y-auto">
+                            @if ($theirIntroMessage)
+                                <div class="flex justify-start">
+                                    <div class="max-w-[80%] bg-lavender-100 rounded-2xl rounded-tl-sm px-4 py-2.5 box-border">
+                                        <p class="font-sans text-sm text-lavender-900 leading-relaxed" style="word-break: break-word; overflow-wrap: anywhere;">{{ $theirIntroMessage }}</p>
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($myIntroMessage)
+                                <div class="flex justify-end">
+                                    <div class="max-w-[80%] bg-lima-200 rounded-2xl rounded-tr-sm px-4 py-2.5 box-border">
+                                        <p class="font-sans text-sm text-gray-900 leading-relaxed" style="word-break: break-word; overflow-wrap: anywhere;">{{ $myIntroMessage }}</p>
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if (!$theirIntroMessage && !$myIntroMessage)
+                                <p class="font-sans text-sm text-gray-400 text-center pt-10">No messages yet.</p>
+                            @endif
+                        </div>
+
+                        <div class="shrink-0 border-t border-gray-100 bg-white p-4">
+                            @if ($myIntroMessage)
+                                <p class="font-sans text-xs text-gray-400 text-center">
+                                    Your message has been sent. You'll be able to chat freely once you match.
+                                </p>
+                            @else
+                                <div class="flex gap-2">
+                                    <input type="text" x-model="message" maxlength="140"
+                                        form="like-form-{{ $artist->id }}" name="intro_message"
+                                        placeholder="Say hi, ask about their dates, anything!"
+                                        class="flex-1 rounded-2xl border-gray-200 font-sans text-sm focus:border-lavender-400 focus:ring-lavender-400">
+                                    <button type="submit" form="like-form-{{ $artist->id }}"
+                                        class="font-sans font-extrabold text-gray-900 bg-lima-300 hover:bg-lima-400 rounded-full px-4 transition shrink-0">
+                                        💖
+                                    </button>
+                                </div>
+                                <p class="font-sans text-xs text-gray-400 mt-1 text-right" x-text="`${message.length}/140`"></p>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div x-data="{ message: '' }" class="mt-4">
-                <label for="intro_message" class="block font-sans font-semibold text-xs text-gray-500 mb-1.5">
-                    Add a message with your like <span class="text-gray-400 font-normal">(optional)</span>
-                </label>
-                <input type="text" id="intro_message" x-model="message" maxlength="140"
-                    form="like-form-{{ $artist->id }}" name="intro_message"
-                    placeholder="Say hi, ask about their dates, anything!"
-                    class="w-full rounded-2xl border-gray-200 font-sans text-sm focus:border-lavender-400 focus:ring-lavender-400">
-                <p class="font-sans text-xs text-gray-400 mt-1 text-right" x-text="`${message.length}/140`"></p>
-            </div>
-
-            <div class="flex gap-4 mt-2">
+            <div class="flex gap-4 mt-6">
                 <form method="POST" action="{{ route('explore.dismiss') }}" class="flex-1">
                     @csrf
                     <input type="hidden" name="artist_id" value="{{ $artist->id }}">

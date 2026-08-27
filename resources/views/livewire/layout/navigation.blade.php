@@ -2,6 +2,7 @@
 
 use App\Livewire\Actions\Logout;
 use App\Models\Availability;
+use App\Models\Conversation;
 use App\Models\Like;
 use App\Models\Swap;
 use Livewire\Volt\Component;
@@ -13,6 +14,8 @@ new class extends Component
     public $cancelledAlertCount = 0;
 
     public $favoritesAlertCount = 0;
+
+    public $hasUnreadMessages = false;
 
     public function mount()
     {
@@ -52,6 +55,27 @@ new class extends Component
                 ->count();
 
             $this->favoritesAlertCount = Like::countUnseenAvailabilityFor($artist->id);
+
+            // Any unread chat messages from open (matched) conversations?
+            $hasUnreadFromMatches = Conversation::where('status', 'open')
+                ->where(function ($q) use ($artist) {
+                    $q->where('artist_a_id', $artist->id)->orWhere('artist_b_id', $artist->id);
+                })
+                ->get()
+                ->contains(fn (Conversation $c) => $c->unreadCountFor($artist->id) > 0);
+
+            // Any liked-me intro messages I haven't matched (and therefore never "read")?
+            $hasUnreadIntroFromLikes = Like::where('liker_artist_id', $artist->id)
+                ->whereNotNull('intro_message')
+                ->pluck('liked_artist_id')
+                ->isEmpty()
+                ? false
+                : Like::where('liked_artist_id', $artist->id)
+                    ->whereNotNull('intro_message')
+                    ->whereIn('liker_artist_id', Like::where('liker_artist_id', $artist->id)->pluck('liked_artist_id'))
+                    ->exists();
+
+            $this->hasUnreadMessages = $hasUnreadFromMatches || $hasUnreadIntroFromLikes;
         }
     }
 
@@ -109,6 +133,7 @@ new class extends Component
                 <x-responsive-nav-link :href="route('favorites')" :active="request()->routeIs('favorites')" wire:navigate>
                     {{ __('Favorites') }}
                     @if ($favoritesAlertCount > 0) ({{ $favoritesAlertCount }} new dates) @endif
+                    @if ($hasUnreadMessages) <span class="text-lavender-600 font-bold">· new messages</span> @endif
                 </x-responsive-nav-link>
             </div>
 
@@ -134,6 +159,20 @@ new class extends Component
     </nav>
 
     <!-- Floating vertical icon dock (desktop only) -->
+    <style>
+        @keyframes navHeartBuzz {
+            0%, 100% { transform: scale(1) translateY(0); }
+            20% { transform: scale(1.15) translateY(-2px); }
+            40% { transform: scale(0.95) translateY(1px); }
+            60% { transform: scale(1.08) translateY(-1px); }
+            80% { transform: scale(1) translateY(0.5px); }
+        }
+        .heart-unread {
+            animation: navHeartBuzz 0.7s ease-in-out infinite;
+            animation-iteration-count: 3;
+        }
+    </style>
+
     <div class="hidden sm:flex fixed right-5 top-1/2 -translate-y-1/2 z-50 flex-col items-center gap-1 bg-white rounded-full shadow-lg border border-gray-100 p-2">
 
         <a href="{{ route('explore') }}" wire:navigate
@@ -180,9 +219,11 @@ new class extends Component
         </a>
 
         <a href="{{ route('favorites') }}" wire:navigate
-            class="relative p-3 rounded-full transition {{ request()->routeIs('favorites') ? 'text-lavender-600 bg-lavender-50' : 'text-gray-500 hover:text-lavender-600 hover:bg-lavender-50' }}"
-            title="Favorites">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            title="Favorites"
+            class="relative p-3 rounded-full transition
+                {{ $hasUnreadMessages ? 'text-lavender-600' : (request()->routeIs('favorites') ? 'text-lavender-600 bg-lavender-50' : 'text-gray-500 hover:text-lavender-600 hover:bg-lavender-50') }}">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 {{ $hasUnreadMessages ? 'heart-unread' : '' }}"
+                fill="{{ $hasUnreadMessages ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
             </svg>
             @if ($favoritesAlertCount > 0)
